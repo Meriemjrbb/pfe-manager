@@ -15,7 +15,7 @@ services:
     build: ./ai-service
     environment:
       LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-claude-sonnet-5-5}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.8-flash}
     restart: unless-stopped
   backend:
     build: ./backend
