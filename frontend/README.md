@@ -4,12 +4,21 @@ Interface web (React + Vite) pour gérer les étudiants, les projets, les profes
 
 ## Prérequis
 
-- Node.js 22 (ou au moins 20.19) et npm
-- Docker Desktop (seulement pour la méthode 2)
+- Node.js 22 et npm
+- Docker Desktop (pour la méthode 2)
 
-## Méthode 1 : lancer en développement (sans backend)
+## Méthode 1 : toute l'application avec Docker (recommandée)
 
-Le projet contient des données statiques (mode mock), donc le frontend fonctionne seul.
+Depuis la racine du dépôt :
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Ouvrir http://localhost (port 80). Cette commande lance quatre services : base PostgreSQL, backend Flask, service IA et frontend (nginx).
+
+## Méthode 2 : développement du frontend
 
 ```bash
 cd frontend
@@ -17,32 +26,31 @@ npm install
 npm run dev
 ```
 
-Ouvrir http://localhost:5173
+Ouvrir http://localhost:5173.
 
-Les modifications faites dans l'interface sont gardées en mémoire et disparaissent au rechargement de la page. C'est normal.
-
-## Méthode 2 : lancer avec Docker
-
-```bash
-cd frontend
-docker build -t pfe-frontend .
-docker run --rm -p 8080:80 pfe-frontend
-```
-
-Ouvrir http://localhost:8080 (arrêt avec `Ctrl + C`).
-
-Pour lancer toute l'application (frontend, backend, service IA), utiliser le `docker-compose.yml` à la racine du dépôt.
+Par défaut, l'application appelle le vrai backend : le proxy de Vite redirige `/api` vers `http://localhost:5000`, donc le backend Flask doit tourner sur ce port (voir le README à la racine). Pour développer sans backend, utiliser le mode mock ci-dessous.
 
 ## Mode mock ou vrai backend
 
 Le choix se fait dans `src/api.js` :
 
 ```js
-const USE_MOCK = true;   // données statiques (src/mock.js)
-const USE_MOCK = false;  // vrai backend, appels sous /api
+const USE_MOCK = false;  // valeur actuelle : vrai backend, appels sous /api
+const USE_MOCK = true;   // données statiques (src/mock.js), sans backend
 ```
 
-Avec `false` en développement local, le backend Flask doit tourner sur le port 5000 : le proxy de Vite redirige `/api` vers `http://localhost:5000`. En Docker, c'est nginx qui redirige `/api/` vers le service `backend`.
+En mode mock, les modifications restent en mémoire et disparaissent au rechargement de la page. Ne pas commiter `USE_MOCK = true` : en Docker, l'application afficherait des données statiques au lieu de la vraie base.
+
+En Docker, c'est nginx qui redirige `/api/` vers le service `backend` (port 5000).
+
+## Construire uniquement l'image du frontend
+
+```bash
+cd frontend
+docker build -t pfe-frontend .
+```
+
+Cette commande sert à vérifier que l'image se construit. L'application complète ne fonctionne qu'avec `docker compose`, car le nom `backend` n'existe que dans le réseau créé par le compose.
 
 ## Structure
 
