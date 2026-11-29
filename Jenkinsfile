@@ -5,12 +5,22 @@ pipeline {
     booleanParam(
       name: 'PROVISION_VM',
       defaultValue: false,
-      description: 'Créer ou mettre à jour la VM VirtualBox depuis main'
+      description: 'Créer ou mettre à jour la VM gérée par Terraform/Vagrant (ne pas activer pour la VM existante)'
     )
     booleanParam(
       name: 'DEPLOY',
       defaultValue: false,
       description: 'Déployer l’application sur la VM locale depuis main'
+    )
+    string(
+      name: 'DEPLOY_VM_IP',
+      defaultValue: '192.168.185.3',
+      description: 'Adresse IP de la VM existante accessible depuis Jenkins'
+    )
+    string(
+      name: 'DEPLOY_VM_USER',
+      defaultValue: 'vboxuser',
+      description: 'Utilisateur SSH de la VM existante'
     )
   }
 
@@ -159,15 +169,22 @@ pipeline {
           string(credentialsId: 'db-password', variable: 'DB_PASS')
         ]) {
           script {
+            def targetIp = params.DEPLOY_VM_IP?.trim()
+            def targetUser = params.DEPLOY_VM_USER?.trim()
+            def octets = targetIp ? targetIp.tokenize('.') : []
+
+            if (octets.size() != 4 ||
+                octets.any { octet -> !(octet ==~ /\d{1,3}/) || octet.toInteger() > 255 }) {
+              error('DEPLOY_VM_IP doit être une adresse IPv4 valide.')
+            }
+            if (!targetUser || !(targetUser ==~ /[A-Za-z_][A-Za-z0-9_-]*/)) {
+              error('DEPLOY_VM_USER doit être un nom d’utilisateur SSH valide.')
+            }
+
+            env.VM_IP = targetIp
+            env.VM_USER = targetUser
+
             if (isUnix()) {
-              env.VM_IP = sh(
-                returnStdout: true,
-                script: 'terraform -chdir=terraform output -raw public_ip'
-              ).trim()
-              env.VM_USER = sh(
-                returnStdout: true,
-                script: 'terraform -chdir=terraform output -raw ssh_user'
-              ).trim()
               sh '''
                 set -eu
                 printf 'POSTGRES_DB=pfe\\nPOSTGRES_USER=pfe\\nPOSTGRES_PASSWORD=%s\\nLLM_API_KEY=%s\\n' \
@@ -183,14 +200,6 @@ pipeline {
                   "$VM_USER@$VM_IP" "cd app && sudo docker compose up -d --build"
               '''
             } else {
-              env.VM_IP = bat(
-                returnStdout: true,
-                script: '@echo off\r\nterraform -chdir=terraform output -raw public_ip'
-              ).trim()
-              env.VM_USER = bat(
-                returnStdout: true,
-                script: '@echo off\r\nterraform -chdir=terraform output -raw ssh_user'
-              ).trim()
               bat '''
                 @echo off
                 powershell -NoProfile -Command "$lines = @('POSTGRES_DB=pfe','POSTGRES_USER=pfe',('POSTGRES_PASSWORD=' + $env:DB_PASS),('LLM_API_KEY=' + $env:LLM_KEY)); [IO.File]::WriteAllLines('.env.prod', $lines, [System.Text.UTF8Encoding]::new($false))"

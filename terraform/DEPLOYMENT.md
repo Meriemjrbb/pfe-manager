@@ -72,16 +72,16 @@ Créer les credentials Jenkins suivants :
 | ID | Type Jenkins | Utilisation |
 | --- | --- | --- |
 | `vm-ssh-public-key` | Secret text | Clé publique OpenSSH correspondant à la clé privée de déploiement |
-| `vm-ssh-key` | SSH Username with private key | Clé privée utilisée pour joindre la VM ; le pipeline récupère l'utilisateur `vagrant` depuis Terraform |
+| `vm-ssh-key` | SSH Username with private key | Clé privée utilisée pour joindre la VM ; l'utilisateur SSH est fourni par `DEPLOY_VM_USER` |
 | `llm-api-key` | Secret text | Clé API Gemini injectée dans l'environnement du service IA |
 | `db-password` | Secret text | Mot de passe PostgreSQL injecté dans l'environnement de l'application |
 
 Le service IA utilise par défaut le modèle `gemini-3.8-flash`. Le niveau gratuit Gemini est soumis à des quotas et ses conditions peuvent autoriser l'utilisation des requêtes pour améliorer les produits Google. Utiliser uniquement des données fictives ou anonymisées avec cette clé.
 
-Dans le job multibranche, les étapes de provisionnement et de déploiement sont désactivées par défaut et ne s'exécutent que sur `main` :
+Dans le job multibranche, les étapes de provisionnement et de déploiement sont désactivées par défaut et ne s'exécutent que sur `main`.
 
-1. Activer `PROVISION_VM` pour créer ou mettre à jour la VM.
-2. Activer `DEPLOY` pour transférer le projet par SSH et démarrer les services avec `docker compose`.
-3. Pour le premier déploiement, activer les deux paramètres dans le même lancement. Pour un déploiement ultérieur, `DEPLOY` suffit si l'état Terraform et le workspace ont été conservés.
+Pour déployer sur une VM déjà existante, renseigner `DEPLOY_VM_IP` et `DEPLOY_VM_USER` dans le lancement avec paramètres, laisser `PROVISION_VM` décoché, puis cocher `DEPLOY`. Le pipeline se connecte directement à la cible SSH et ne dépend pas d'un état Terraform présent dans le workspace Jenkins. Les valeurs par défaut (`192.168.185.3` et `vboxuser`) correspondent à la VM existante de cet environnement.
 
-Le pipeline utilise `terraform output -raw public_ip` et `terraform output -raw ssh_user` pour se connecter. Il exclut les fichiers `.env`, l'état Terraform et les répertoires locaux de l'archive transférée. Le fichier temporaire `.env.prod` est supprimé à la fin du pipeline.
+Ne pas activer `PROVISION_VM` pour cette VM existante : cette étape exécute Terraform/Vagrant dans le workspace Jenkins avec l'adresse configurée dans `terraform/variables.tf` (`192.168.185.10` par défaut), et ne réutilise pas automatiquement la VM ni son état Vagrant manuel. L'activation de `PROVISION_VM` n'est nécessaire que si Jenkins doit provisionner la VM décrite par cette configuration.
+
+Le credential `vm-ssh-key` doit contenir la clé privée correspondant à une clé autorisée sur la VM. La VM doit déjà avoir Docker et Docker Compose installés. Le pipeline exclut les fichiers `.env`, l'état Terraform et les répertoires locaux de l'archive transférée. Le fichier temporaire `.env.prod` est supprimé à la fin du pipeline.
