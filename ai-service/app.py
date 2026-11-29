@@ -7,7 +7,7 @@ from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 API_KEY = os.getenv("LLM_API_KEY", "")
-MODEL = os.getenv("LLM_MODEL", "claude-sonnet-5-5")
+MODEL = os.getenv("LLM_MODEL", "gemini-3.8-flash")
 
 PROMPT = """Tu aides un service administratif universitaire à composer un jury de soutenance PFE.
 Projet : {project}
@@ -32,29 +32,33 @@ def call_llm(payload):
         constraints=payload.get("constraints") or "aucune",
     )
     response = requests.post(
-        "https://api.anthropic.com/v1/messages",
+        f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
         timeout=60,
-        headers={
-            "x-api-key": API_KEY,
-            "anthropic-version": "2023-06-01",
-        },
+        headers={"x-goog-api-key": API_KEY},
         json={
-            "model": MODEL,
-            "max_tokens": 1500,
-            "messages": [{"role": "user", "content": prompt}],
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "maxOutputTokens": 1500,
+                "responseMimeType": "application/json",
+            },
         },
     )
     response.raise_for_status()
-    content = response.json().get("content", [])
+    data = response.json()
+    candidates = data.get("candidates", []) if isinstance(data, dict) else []
+    if not candidates or not isinstance(candidates[0], dict):
+        raise ValueError("La réponse Gemini ne contient aucun candidat.")
+    content = candidates[0].get("content", {})
+    parts = content.get("parts", []) if isinstance(content, dict) else []
     text = "".join(
-        block.get("text", "") for block in content if isinstance(block, dict)
+        part.get("text", "") for part in parts if isinstance(part, dict)
     )
     match = re.search(r"\{.*\}", text, re.S)
     if match is None:
-        raise ValueError("La réponse du LLM ne contient pas de JSON.")
+        raise ValueError("La réponse Gemini ne contient pas de JSON.")
     result = json.loads(match.group(0))
     if not isinstance(result, dict):
-        raise ValueError("La réponse du LLM doit être un objet JSON.")
+        raise ValueError("La réponse Gemini doit être un objet JSON.")
     return result
 
 
