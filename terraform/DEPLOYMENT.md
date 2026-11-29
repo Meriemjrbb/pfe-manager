@@ -8,9 +8,17 @@ La machine qui exécute Terraform et l'agent Jenkins doit avoir :
 - Vagrant ;
 - Terraform 1.4 ou plus récent ;
 - Docker avec Docker Compose v2 ;
-- Python 3 pour exécuter les tests backend.
+- Python 3.12 pour exécuter les tests backend, comme dans l'image Docker du backend.
 
 Jenkins doit s'exécuter sur l'hôte VirtualBox, ou sur un agent qui peut utiliser VirtualBox et joindre son réseau host-only. Pour l'agent Windows, ajouter les répertoires de VirtualBox, Vagrant et Docker au `PATH` du compte qui exécute le service Jenkins, puis redémarrer ce service.
+
+### Jenkins sur l'hôte Windows
+
+La VM VirtualBox est la cible du déploiement, pas l'hôte d'exécution recommandé pour Jenkins. Le pipeline appelle Terraform et Vagrant pour piloter VirtualBox ; ces commandes doivent donc s'exécuter sur Windows, où VirtualBox est installé. Installer Jenkins sur Windows, puis vérifier que le compte de son service peut lancer `terraform`, `vagrant`, `VBoxManage` et `docker compose`.
+
+Le compte du service Jenkins doit aussi avoir accès à Docker Desktop (moteur Linux démarré), ainsi qu'aux commandes `ssh`, `scp` et `tar` utilisées pour transférer l'application. Vérifier ces commandes dans l'environnement du service, pas seulement dans un terminal ouvert avec un autre compte. Si le `PATH` ou le compte de service est modifié, redémarrer Jenkins.
+
+Conserver le workspace du job : Terraform et Vagrant y gardent l'état nécessaire entre le provisionnement et le déploiement. La configuration des identifiants Jenkins est décrite dans la section [Jenkins](#jenkins).
 
 ## Réseau et VM
 
@@ -65,8 +73,10 @@ Créer les credentials Jenkins suivants :
 | --- | --- | --- |
 | `vm-ssh-public-key` | Secret text | Clé publique OpenSSH correspondant à la clé privée de déploiement |
 | `vm-ssh-key` | SSH Username with private key | Clé privée utilisée pour joindre la VM ; le pipeline récupère l'utilisateur `vagrant` depuis Terraform |
-| `llm-api-key` | Secret text | Clé LLM injectée dans l'environnement de l'application |
+| `llm-api-key` | Secret text | Clé API Gemini injectée dans l'environnement du service IA |
 | `db-password` | Secret text | Mot de passe PostgreSQL injecté dans l'environnement de l'application |
+
+Le service IA utilise par défaut le modèle `gemini-3.8-flash`. Le niveau gratuit Gemini est soumis à des quotas et ses conditions peuvent autoriser l'utilisation des requêtes pour améliorer les produits Google. Utiliser uniquement des données fictives ou anonymisées avec cette clé.
 
 Dans le job multibranche, les étapes de provisionnement et de déploiement sont désactivées par défaut et ne s'exécutent que sur `main` :
 
