@@ -197,7 +197,7 @@ pipeline {
                 scp -i "$KEY" -o StrictHostKeyChecking=accept-new \
                   .env.prod "$VM_USER@$VM_IP:app/.env"
                 ssh -i "$KEY" -o StrictHostKeyChecking=accept-new \
-                  "$VM_USER@$VM_IP" "cd app && sudo docker compose up -d --build"
+                  "$VM_USER@$VM_IP" "cd app && docker compose up -d --build"
               '''
             } else {
               bat '''
@@ -208,7 +208,7 @@ pipeline {
                 if errorlevel 1 exit /b 1
                 scp -i "%KEY%" -o StrictHostKeyChecking=accept-new .env.prod "%VM_USER%@%VM_IP%:app/.env"
                 if errorlevel 1 exit /b 1
-                ssh -i "%KEY%" -o StrictHostKeyChecking=accept-new "%VM_USER%@%VM_IP%" "cd app && sudo docker compose up -d --build"
+                ssh -i "%KEY%" -o StrictHostKeyChecking=accept-new "%VM_USER%@%VM_IP%" "cd app && docker compose up -d --build"
               '''
             }
           }
