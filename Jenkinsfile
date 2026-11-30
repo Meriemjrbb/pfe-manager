@@ -202,7 +202,7 @@ pipeline {
             } else {
               bat '''
                 @echo off
-                powershell -NoProfile -Command "$lines = @('POSTGRES_DB=pfe','POSTGRES_USER=pfe',('POSTGRES_PASSWORD=' + $env:DB_PASS),('LLM_API_KEY=' + $env:LLM_KEY)); [IO.File]::WriteAllLines('.env.prod', $lines, [System.Text.UTF8Encoding]::new($false))"
+                "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command "$lines = @('POSTGRES_DB=pfe','POSTGRES_USER=pfe',('POSTGRES_PASSWORD=' + $env:DB_PASS),('LLM_API_KEY=' + $env:LLM_KEY)); [IO.File]::WriteAllLines('.env.prod', $lines, [System.Text.UTF8Encoding]::new($false))"
                 if errorlevel 1 exit /b 1
                 tar --exclude=.git --exclude=.env --exclude=.env.prod --exclude=.venv --exclude=node_modules --exclude=dist --exclude=pfe-manager --exclude=terraform -czf - . | ssh -i "%KEY%" -o StrictHostKeyChecking=accept-new "%VM_USER%@%VM_IP%" "mkdir -p app && tar -xzf - -C app"
                 if errorlevel 1 exit /b 1
